@@ -1,0 +1,68 @@
+mode = "mock"
+
+[api]
+base_url = "http://127.0.0.1:8001"
+timeout_seconds = 15
+
+[defaults]
+as_of_date = "2026-05-11"
+version_name = "REGULATORY"
+business_line = "Fixed Income"
+
+[vertica]
+host = "localhost"
+port = 5433
+user = "dbadmin"
+password = ""
+database = "limon"
+read_timeout = 30
+
+[queries]
+context_sql = """
+select distinct
+  as_of_date,
+  version_name,
+  business_line
+from liquidity_report_snapshot
+order by as_of_date desc, version_name, business_line
+"""
+
+base_report_sql = """
+select
+  side,
+  level_1 as desk,
+  level_2 as instrument_type,
+  level_3 as hqla_level,
+  balance_0d,
+  assets,
+  inflows,
+  outflows,
+  hqla,
+  lcr
+from liquidity_report_snapshot
+where as_of_date = :as_of_date
+  and version_name = :version_name
+  and business_line = :business_line
+order by side, desk, instrument_type, hqla_level
+"""
+
+trade_search_sql = """
+select
+  trade_id,
+  book,
+  instrument_type,
+  side,
+  hqla_level,
+  amount,
+  lcr
+from vw_liquidity_adjustment_trade_search
+where as_of_date = :as_of_date
+  and version_name = :version_name
+  and business_line = :business_line
+  and (
+    lower(trade_id) like '%' || lower(:query) || '%'
+    or lower(book) like '%' || lower(:query) || '%'
+    or lower(instrument_type) like '%' || lower(:query) || '%'
+  )
+limit 25
+"""
